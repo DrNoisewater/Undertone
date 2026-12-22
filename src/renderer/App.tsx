@@ -1,6 +1,7 @@
 import { timingHint } from '../shared/rewrite-timing';
 import { readySoundSamples, readySoundSampleRate } from './ready-sound';
 import { RecordingClock } from './RecordingClock';
+import { Overlay } from './Overlay';
 import { ReplacementEditor } from './ReplacementEditor';
 import { useEffect, useRef, useState } from 'react';
 import type { AppStatus, BootstrapState, FocusInfo, HistoryEntry, UpdateSettingsInput, UpdateStatus } from '../shared/types';
@@ -60,7 +61,7 @@ export function App() {
  const copy=async(text:string)=>{try{await api.copyText(text);setCopied(true);setTimeout(()=>setCopied(false),1800);}catch{setError('Could not copy. Select the text below and copy it manually.');}};
  useEffect(()=>{if(page==='History')void api.history().then(setHistory);},[page]);
  const enumerate=async()=>{const stream=await navigator.mediaDevices.getUserMedia({audio:true});stream.getTracks().forEach(t=>t.stop());setMics((await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audioinput'));};
- if(overlay)return <div className={'overlay '+status.phase}><Mark/><div><strong>{status.title}{status.phase==='listening'&&<RecordingClock startedAt={status.recordingStartedAt} compact/>}</strong><span>{status.phase==='listening'?finishHint.current:status.phase==='error'?'Open Undertone for details':status.phase==='done'?(status.title==='Paste sent'?'Text ready':'Ctrl+V to paste'):status.phase==='rewriting'?'Shaping your words…':status.phase==='transcribing'?'Turning speech into text…':status.phase==='pasting'?'Sending your text…':'Private dictation'}</span></div><Bars level={level} active={status.phase==='listening'}/></div>;
+ if(overlay)return <Overlay status={status} level={level} hint={finishHint.current}/>;
  if(!state)return <main className="loading"><Mark/><h1>Undertone</h1><p>{error||'Opening your private studio…'}</p>{error&&<button onClick={()=>void action('Retry',refresh)}>Try again</button>}</main>;
  const settings=state.settings, shortcut=api.platform==='darwin'?'Fn':settings.hotkey;
  const active=['starting','listening','transcribing','rewriting','pasting'].includes(status.phase);

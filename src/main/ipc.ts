@@ -29,6 +29,7 @@ interface IpcDependencies {
   setSettings: (settings: AppSettings) => void;
   getStatus: () => AppStatus;
   setStatus: (status: AppStatus) => void;
+  onRewriteProgress: (soFar: string) => void;
   getHelperReady: () => boolean;
   onPasteFinished: (text: string, reminder: import('../shared/paste-reminder').PasteReminder | null) => void;
   showMainWindow: () => void;
@@ -220,6 +221,7 @@ export function registerIpcHandlers(dependencies: IpcDependencies): void {
         settings: {...dependencies.getSettings(), ...(retry ? {autoPaste:false} : {})},
         targetFocus: retry ? undefined : request.targetFocus,
         setStatus: dependencies.setStatus,
+        onRewriteProgress: dependencies.onRewriteProgress,
         onTextReady: result => {textReady = result; lastResult = result;},
         onPasteFinished: dependencies.onPasteFinished,
       });

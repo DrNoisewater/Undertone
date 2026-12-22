@@ -45,6 +45,7 @@ declare global {
       openExternal: (targetUrl: string) => Promise<void>;
       revealStorage: () => Promise<void>;
       onStatus: (listener: (status: AppStatus) => void) => () => void;
+      onRewriteProgress: (listener: (soFar: string) => void) => () => void;
       getUpdateStatus: () => Promise<UpdateStatus>;
       checkForUpdates: () => Promise<UpdateStatus>;
       restartToUpdate: () => Promise<void>;

@@ -2,6 +2,8 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { requireLoopback, requireLocalModel } from './local-policy';
+import { startHiddenServer } from './native-helper';
+import { readChatStream } from '../shared/chat-stream';
 
 import type { OllamaModelInfo } from '../shared/types';
 
@@ -81,6 +83,8 @@ export async function launchOllamaApp(baseUrl?: string): Promise<void> {
   const hidden = OLLAMA_SERVER_PATH !== '' && fs.existsSync(OLLAMA_SERVER_PATH);
   // Bind the server to the address Undertone talks to (loopback only).
   const env = hidden && baseUrl ? {...process.env, OLLAMA_HOST: new URL(requireLoopback(baseUrl)).host} : process.env;
+  // A detached server has no console, so each graphics-card check Ollama runs would open its own window.
+  if (hidden && await startHiddenServer(OLLAMA_SERVER_PATH, env)) return;
   await new Promise<void>((resolve,reject)=>{
     const child=hidden
       ? spawn(OLLAMA_SERVER_PATH,['serve'],{detached:true,stdio:'ignore',windowsHide:true,env})
@@ -259,56 +263,56 @@ export async function rewriteWithOllama(
   userMessage: string,
   rawText: string,
   onTiming?: (seconds: number, loadSeconds: number) => void,
+  onText?: (soFar: string) => void,
 ): Promise<string> {
   try {
     const started = performance.now();
     // Restart Ollama if it was closed since Undertone started.
     await ensureOllamaRunning(baseUrl);
     const info = await verifyLocalModel(baseUrl, modelName);
-    const response = await fetchWithTimeout(
-      buildUrl(baseUrl, '/api/chat'),
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          model: requireLocalModel(modelName),
-          stream: false,
-          keep_alive: '10m',
-          ...(info.capabilities?.includes('thinking') ? { think: false } : {}),
-          options: {
-            temperature: 0,
-          },
-          messages: [
-            {
-              role: 'system',
-              content: systemPrompt,
-            },
-            {
-              role: 'user',
-              content: userMessage,
-            },
-          ],
-        }),
+    const request: RequestInit = {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
       },
-      OLLAMA_CHAT_TIMEOUT_MS,
-    );
-
-    if (!response.ok) {
-      throw new Error('Undertone could not reach Ollama for the rewrite pass.');
-    }
-
-    const payload = (await response.json()) as {
-      load_duration?: number;
-      message?: {
-        content?: string;
-      };
+      body: JSON.stringify({
+        model: requireLocalModel(modelName),
+        stream: true,
+        keep_alive: '10m',
+        ...(info.capabilities?.includes('thinking') ? { think: false } : {}),
+        options: {
+          temperature: 0,
+        },
+        messages: [
+          {
+            role: 'system',
+            content: systemPrompt,
+          },
+          {
+            role: 'user',
+            content: userMessage,
+          },
+        ],
+      }),
     };
 
-    if (!payload.message?.content?.trim()) throw new Error('The writing model returned no text.');
-    onTiming?.((performance.now() - started) / 1000, Math.max(0, Number(payload.load_duration) || 0) / 1e9);
-    return cleanRewriteOutput(payload.message?.content, rawText);
+    // The time limit covers the whole streamed reply, not just its first bytes.
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), OLLAMA_CHAT_TIMEOUT_MS);
+    let reply: { content: string; loadDuration: number };
+    try {
+      const response = await fetch(buildUrl(baseUrl, '/api/chat'), { ...request, redirect: 'error', signal: controller.signal });
+      if (!response.ok || !response.body) {
+        throw new Error('Undertone could not reach Ollama for the rewrite pass.');
+      }
+      reply = await readChatStream(response.body, onText);
+    } finally {
+      clearTimeout(timeout);
+    }
+
+    if (!reply.content.trim()) throw new Error('The writing model returned no text.');
+    onTiming?.((performance.now() - started) / 1000, reply.loadDuration / 1e9);
+    return cleanRewriteOutput(reply.content, rawText);
   } catch (error) {
     throw toOllamaError(baseUrl, error, OLLAMA_CHAT_TIMEOUT_MS);
   }

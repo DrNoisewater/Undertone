@@ -1,0 +1,117 @@
+/* The floating dictation card. Looping motion uses only transform and opacity, so it stays smooth while the PC is busy transcribing. */
+.overlay {
+  --a: #e6a57c;
+  --b: #7d6250;
+  box-sizing: border-box;
+  position: relative;
+  height: 100vh;
+  padding: 0 0 24px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  overflow: hidden;
+  color: #f4ebe0;
+}
+.overlay.transcribing { --a: #ffbe8c; --b: #c77fa6; }
+.overlay.rewriting, .overlay.pasting { --a: #ffb68a; --b: #a583ff; }
+.overlay.done { --a: #a5e3bd; --b: #6fb891; }
+.overlay.error { --a: #f0a070; --b: #a0523f; }
+
+.overlay-card, .overlay-glow { width: 380px; border-radius: 20px; transition: width .38s cubic-bezier(.2, .9, .25, 1); }
+.overlay.has-text .overlay-card, .overlay.has-text .overlay-glow { width: 444px; }
+
+.overlay-glow {
+  position: absolute;
+  bottom: 24px;
+  height: 58px;
+  background: linear-gradient(100deg, var(--a), var(--b));
+  filter: blur(13px);
+  opacity: .22;
+}
+.overlay.has-text .overlay-glow { height: 108px; }
+.overlay.transcribing .overlay-glow, .overlay.rewriting .overlay-glow, .overlay.pasting .overlay-glow { animation: overlay-breathe 2.4s ease-in-out infinite; }
+
+/* The outline is a turning gradient behind the card; the card's own background covers all but its edge. */
+.overlay-card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 1.5px;
+  background: linear-gradient(110deg, var(--a), var(--b));
+}
+.overlay-card::before {
+  content: "";
+  position: absolute;
+  z-index: -2;
+  left: 50%;
+  top: 50%;
+  width: 500px;
+  height: 500px;
+  margin: -250px;
+  background: conic-gradient(var(--b), #3a2d2a 18%, var(--a) 34%, #fff0dc 40%, var(--b) 52%, #3a2d2a 72%, var(--a) 88%, var(--b));
+  opacity: 0;
+}
+.overlay-card::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 1.5px;
+  border-radius: 18.5px;
+  background: linear-gradient(135deg, #2a2120, #17181f 55%, #1b1826);
+}
+.overlay.transcribing .overlay-card::before, .overlay.rewriting .overlay-card::before, .overlay.pasting .overlay-card::before {
+  opacity: 1;
+  animation: overlay-turn 3.2s linear infinite;
+}
+.overlay.transcribing .overlay-card::before { animation-duration: 4.4s; }
+
+.overlay-head { height: 55px; display: flex; align-items: center; gap: 12px; padding: 0 14px; }
+.overlay-mark { width: 27px; height: 27px; flex-shrink: 0; color: var(--a); }
+.overlay-mark svg { display: block; width: 100%; }
+.overlay.rewriting .overlay-mark, .overlay.transcribing .overlay-mark { animation: overlay-breathe-mark 2.4s ease-in-out infinite; }
+.overlay-mark .tick { stroke-dasharray: 1; animation: overlay-tick .26s cubic-bezier(.3, .7, .3, 1) both; }
+.overlay-label { min-width: 0; flex: 1; animation: overlay-swap .3s ease-out both; }
+.overlay-label strong { display: flex; align-items: center; font-size: 13px; font-weight: 600; }
+.overlay-label strong > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.overlay-label small { display: block; margin-top: 2px; color: #aea69d; font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.overlay .recording-clock.compact { gap: 5px; margin: 0 0 0 8px; font-size: 12px; flex-shrink: 0; }
+.overlay .recording-clock.warning span { color: #ffcd7c; }
+.voice-wave { width: 104px; height: 38px; flex-shrink: 0; transition: opacity .2s; -webkit-mask-image: linear-gradient(90deg, transparent, #000 28%, #000 72%, transparent); }
+.overlay.done .voice-wave, .overlay.error .voice-wave, .overlay.idle .voice-wave { opacity: 0; }
+
+/* The text opens below the title once there are words to show. */
+.overlay-text { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .38s cubic-bezier(.2, .9, .25, 1); }
+.overlay-text > div { min-height: 0; overflow: hidden; }
+.overlay.has-text .overlay-text { grid-template-rows: 1fr; }
+.live-text { position: relative; height: 40px; margin: 0 0 12px; padding: 0 15px; overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent 4px, #000 15px, #000 calc(100% - 15px), transparent calc(100% - 4px)); }
+.live-text p { position: relative; margin: 0; font-size: 13px; line-height: 20px; transition: transform .35s cubic-bezier(.2, .8, .3, 1); }
+.live-text span { display: inline-block; }
+.live-text .spoken { color: #857e84; animation: overlay-spoken .3s ease-out both; }
+.live-text .written { color: #fbf3e8; animation: overlay-written .5s ease-out both; }
+.overlay.rewriting .live-text::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, #e9c2ff26 50%, transparent 70%);
+  animation: overlay-sheen 2.2s ease-in-out infinite;
+}
+
+.overlay.listening .overlay-card { animation: overlay-in .42s cubic-bezier(.2, 1.35, .4, 1) both; }
+.overlay.listening .overlay-glow { animation: overlay-glow-in .6s ease-out both; }
+.overlay.done .overlay-card { animation: overlay-out .3s ease-in .04s both; }
+
+@keyframes overlay-in { from { opacity: 0; transform: translateY(16px) scale(.92); } }
+@keyframes overlay-glow-in { from { opacity: 0; } }
+@keyframes overlay-out { to { transform: translateY(7px) scale(.97); } }
+@keyframes overlay-turn { to { transform: rotate(1turn); } }
+@keyframes overlay-breathe { 0%, 100% { opacity: .26; } 50% { opacity: .5; } }
+@keyframes overlay-breathe-mark { 50% { transform: scale(1.09); opacity: .8; } }
+@keyframes overlay-swap { from { opacity: 0; transform: translateY(5px); } }
+@keyframes overlay-tick { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes overlay-spoken { from { opacity: 0; transform: translateY(5px); } }
+@keyframes overlay-written { from { opacity: .2; transform: translateY(3px); color: #cda6ff; text-shadow: 0 0 9px #d9a8ff; } 45% { color: #ffcba4; text-shadow: 0 0 7px #ffb98a99; } }
+@keyframes overlay-sheen { from { transform: translateX(-75%); } to { transform: translateX(75%); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .overlay-card, .overlay-glow, .overlay-text, .live-text p { transition: none; }
+}
