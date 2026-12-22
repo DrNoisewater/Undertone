@@ -274,6 +274,8 @@ async function bootstrap(): Promise<void> {
   }, showMainWindow);
 
   helperReady = await ensureNativeHelper();
+  // The first text-box check after sign-in can take longer than its time limit; do it now, not on the first dictation.
+  if (helperReady) void getFocusInfo().catch(() => {});
 
   await ensureHotkeyListener();
 

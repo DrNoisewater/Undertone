@@ -11,9 +11,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        host: [edge, electron]
-        helper: [old, new]
-    name: ${{ matrix.host }} ${{ matrix.helper }}
+        run: [1, 2, 3]
+        helper: [new]
+        include:
+          - run: 4
+            helper: old
+    name: ${{ matrix.helper }} ${{ matrix.run }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -21,10 +24,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22.x"
-          cache: npm
-      - if: matrix.host == 'electron'
-        run: npm ci --no-audit --no-fund
       - if: matrix.helper == 'old'
         run: git checkout origin/main -- native/UndertoneHelper.cs
-      - run: npm run build:native
-      - run: node --experimental-strip-types lab/paste-lab.mts ${{ matrix.host }}
+      - run: echo BEGIN; node --experimental-strip-types --test tests/windows-desktop.test.ts
