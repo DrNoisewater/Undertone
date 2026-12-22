@@ -59,6 +59,11 @@ const api = {
     ipcRenderer.on('app:status', wrapped);
     return () => ipcRenderer.removeListener('app:status', wrapped);
   },
+  onRewriteProgress: (listener: (soFar: string) => void) => {
+    const wrapped = (_event: Electron.IpcRendererEvent, soFar: string) => listener(soFar);
+    ipcRenderer.on('dictation:rewriteProgress', wrapped);
+    return () => ipcRenderer.removeListener('dictation:rewriteProgress', wrapped);
+  },
   getUpdateStatus: () => ipcRenderer.invoke('updates:status') as Promise<UpdateStatus>,
   checkForUpdates: () => ipcRenderer.invoke('updates:check') as Promise<UpdateStatus>,
   restartToUpdate: () => ipcRenderer.invoke('updates:restart'),

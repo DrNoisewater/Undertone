@@ -104,6 +104,17 @@ async function runHelperJson<T>(args: string[], input?: string): Promise<T> {
   });
 }
 
+/** Windows: runs `<executable> serve` in the background with a hidden console (see Serve in UndertoneHelper.cs). It keeps running after Undertone quits. */
+export async function startHiddenServer(executable: string, env: NodeJS.ProcessEnv): Promise<boolean> {
+  if (!(await ensureNativeHelper())) return false;
+  return new Promise<boolean>((resolve) => {
+    // No pipes: the server would inherit them and hold them open.
+    const child = spawn(getHelperBinaryPath(), ['serve', executable], { stdio: 'ignore', windowsHide: true, env });
+    child.on('error', () => resolve(false));
+    child.on('close', (code) => resolve(code === 0));
+  });
+}
+
 export async function getNativePermissionState(): Promise<PermissionsState> {
   try {
     return await runHelperJson<PermissionsState>(['permissions', 'status']);

@@ -179,6 +179,11 @@ class UndertoneHelper {
             Thread.Sleep(10);
         }
     }
+    // Starts a local server with a hidden console of its own. Programs the server starts (Ollama's graphics-card
+    // checks) share that console; without one to share, Windows opens a visible window for each of them.
+    static void Serve(string exe) {
+        using (Process.Start(new ProcessStartInfo(exe, "serve") { UseShellExecute=false, CreateNoWindow=true })) { }
+    }
     [STAThread] static int Main(string[] args) {
         try {
             if(args.Length==0) return 1;
@@ -187,6 +192,7 @@ class UndertoneHelper {
                 case "focus": Focus(); break;
                 case "paste": Emit(Paste(args)); break;
                 case "listen": Listen(args.Length>1 ? args[1] : "Ctrl+Alt+Space"); break;
+                case "serve": if(args.Length<2) return 1; Serve(args[1]); break;
                 default: return 1;
             } return 0;
         } catch(Exception e) { Console.Error.WriteLine(e.Message); return 1; }

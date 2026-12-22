@@ -252,6 +252,8 @@ async function bootstrap(): Promise<void> {
     },
     getStatus: () => status,
     setStatus,
+    // Overlay only, and not a status: a status update re-shows and repositions the overlay.
+    onRewriteProgress: soFar => { if (overlayWindow && !overlayWindow.isDestroyed()) overlayWindow.webContents.send('dictation:rewriteProgress', soFar); },
     getHelperReady: () => helperReady,
     onPasteFinished: (text, reminder) => pasteCard.show(text, reminder),
     showMainWindow,

@@ -5,8 +5,9 @@ import { app, BrowserWindow, screen } from 'electron';
 
 const preloadPath = fileURLToPath(new URL('../preload/index.cjs', import.meta.url));
 const rendererFilePath = fileURLToPath(new URL('../renderer/index.html', import.meta.url));
-const overlayWidth = 352;
-const overlayHeight = 92;
+// Larger than the card: leaves room for its glow and for the live text. Clicks pass through.
+const overlayWidth = 500;
+const overlayHeight = 176;
 
 function getRendererEntry(hash = ''): string {
   const rendererUrl = process.env.ELECTRON_RENDERER_URL;
@@ -61,7 +62,7 @@ export async function createMainWindow(): Promise<BrowserWindow> {
 export function positionOverlayWindow(window: BrowserWindow, anchor = screen.getCursorScreenPoint()): void {
   const display = screen.getDisplayNearestPoint(anchor);
   const workArea = display.workArea;
-  const margin = 24;
+  const margin = 16;
 
   const x = workArea.x + Math.round((workArea.width - overlayWidth) / 2);
   const y = workArea.y + workArea.height - overlayHeight - margin;

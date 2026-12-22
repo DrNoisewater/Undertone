@@ -117,6 +117,7 @@ Keep a short `TASK_STATUS.md`: goal, done, remaining (specific), next verificati
 - Tests import `.ts` files directly through Node's type stripping, so test imports need the `.ts` extension.
 - `win.signAndEditExecutable` is `false` on purpose (skips the winCodeSign download, which needs symlink privileges); the icon gets embedded by `scripts/brand-windows.cjs` instead. Don't re-enable it.
 - `build/native/` and `release/` are build output and are gitignored.
+- On Windows, never start a long-running console program with `detached: true`: it gets no console, so every program *it* starts opens a visible window. Use the helper's `serve` command (`startHiddenServer`), as Ollama does.
 - `src/renderer/App.tsx` and `styles.css` are written as very long lines; edit carefully and don't reformat them as part of an unrelated change.
 - Shell for Windows scripts is cmd (`BUILD.cmd`); CI steps use PowerShell.
 

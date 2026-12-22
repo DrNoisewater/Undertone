@@ -16,6 +16,8 @@ interface ProcessDictationOptions {
   settings: AppSettings;
   targetFocus?: FocusInfo;
   setStatus: (status: AppStatus) => void;
+  /** The rewrite as it is being written, for the overlay. */
+  onRewriteProgress?: (soFar: string) => void;
   onTextReady?: (result: ProcessAudioResult) => void;
   onPasteFinished?: (text: string, reminder: PasteReminder | null) => void;
 }
@@ -33,6 +35,7 @@ export async function processDictationAudio({
   settings,
   targetFocus,
   setStatus,
+  onRewriteProgress,
   onTextReady,
   onPasteFinished,
 }: ProcessDictationOptions): Promise<ProcessAudioResult> {
@@ -63,6 +66,7 @@ export async function processDictationAudio({
     rawText,
   });
 
+  let lastProgress = 0;
   const {finalText, usedRewriteFallback} = await prepareDictationText(rawText, settings,
     settings.enhancementLevel === 'none' ? undefined : async text => {
       const level = settings.enhancementLevel as 'soft'|'medium'|'high';
@@ -73,6 +77,11 @@ export async function processDictationAudio({
         getEnhancementTask(level, text),
         text,
         (seconds,loadSeconds) => recordRewriteTiming(settings.ollamaBaseUrl + '|' + settings.textModel, {level,seconds,loadSeconds,words:text.trim().split(/\s+/u).length}),
+        soFar => {
+          if (performance.now() - lastProgress < 50) return;
+          lastProgress = performance.now();
+          onRewriteProgress?.(soFar);
+        },
       );
       // Fall back to the speaker's own words rather than paste a rewrite that lost or invented content.
       if (!keepsSpeakerWords(text, candidate, level)) throw new Error('Rewrite drifted too far from what was said.');
