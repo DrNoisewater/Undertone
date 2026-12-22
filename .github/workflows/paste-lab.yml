@@ -7,11 +7,24 @@ permissions:
 jobs:
   lab:
     runs-on: windows-latest
-    timeout-minutes: 12
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        host: [edge, electron]
+        helper: [old, new]
+    name: ${{ matrix.host }} ${{ matrix.helper }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: "22.x"
+          cache: npm
+      - if: matrix.host == 'electron'
+        run: npm ci --no-audit --no-fund
+      - if: matrix.helper == 'old'
+        run: git checkout origin/main -- native/UndertoneHelper.cs
       - run: npm run build:native
-      - run: node --experimental-strip-types lab/paste-lab.mts
+      - run: node --experimental-strip-types lab/paste-lab.mts ${{ matrix.host }}

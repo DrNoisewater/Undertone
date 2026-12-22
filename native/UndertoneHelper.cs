@@ -64,8 +64,12 @@ class UndertoneHelper {
                     e.Current.ControlType == ControlType.MenuItem) return result;
                 object value;
                 bool hasValue = e.TryGetCurrentPattern(ValuePattern.Pattern, out value);
-                if (hasValue && ((ValuePattern)value).Current.IsReadOnly) { result.reason = "read_only"; return result; }
                 var type = e.Current.ControlType;
+                // Only the box itself can be read-only. The web page around it always is, and says nothing about the box.
+                if (editor == null && hasValue && ((ValuePattern)value).Current.IsReadOnly) {
+                    if (type == ControlType.Document && depth > 0) break;
+                    result.reason = "read_only"; return result;
+                }
                 object text;
                 bool textPattern = e.TryGetCurrentPattern(TextPattern.Pattern, out text);
                 // Rich editors often focus a child rather than the editable document itself.
