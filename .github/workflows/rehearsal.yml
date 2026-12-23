@@ -1,0 +1,29 @@
+name: Update rehearsal (temporary)
+on:
+  push:
+    branches: [claude/hopeful-heisenberg-mf85eu]
+permissions:
+  contents: read
+jobs:
+  rehearse:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [away, window]
+    name: ${{ matrix.scenario }}
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.x"
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: npm run build:native
+      - run: npx --no-install electron-builder --win nsis --x64 --publish never "-c.extraMetadata.version=9.0.0" "-c.directories.output=rel-old" "-c.compression=store"
+      - run: npx --no-install electron-builder --win nsis --x64 --publish never "-c.extraMetadata.version=9.0.1" "-c.directories.output=rel-new" "-c.compression=store"
+      - run: node --experimental-strip-types rehearsal/run.mts ${{ matrix.scenario }}
