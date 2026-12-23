@@ -16,8 +16,9 @@ import {
 import { getPermissionState } from './permissions';
 import { loadSettings } from './settings';
 import { ensureStorage } from './storage';
-import { checkForUpdates, getUpdateStatus, restartToUpdate, startAutoUpdates } from './updater';
+import { checkForUpdates, checkForUpdatesFromTray, finishedUpdatingWhileAway, getTriedVersion, getUpdateStatus, installWhileAway, restartToUpdate, startAutoUpdates } from './updater';
 import { isHiddenLaunch } from '../shared/startup';
+import { canInstallWhileAway, trayUpdateItem } from '../shared/update-menu';
 import { createMainWindow, createOverlayWindow, createPasteCardWindow, positionOverlayWindow, positionPasteCardWindow } from './windows';
 import { PasteReminderCard, type PasteReminder } from '../shared/paste-reminder';
 import type { AppSettings, AppStatus } from '../shared/types';
@@ -26,8 +27,8 @@ app.setName('Undertone');
 const singleInstance = app.requestSingleInstanceLock();
 if (!singleInstance) app.quit();
 app.on('second-instance', () => showMainWindow());
-// Started by Windows sign-in: stay in the tray until the user opens the window.
-const startHidden = isHiddenLaunch(process.argv);
+// Started by Windows sign-in, or back from updating itself: stay in the tray until the user opens the window.
+const startHidden = (singleInstance && finishedUpdatingWhileAway()) || isHiddenLaunch(process.argv);
 const projectRoot = path.resolve(fileURLToPath(new URL('../../', import.meta.url)));
 
 let mainWindow: BrowserWindow | null = null;
@@ -270,8 +271,14 @@ async function bootstrap(): Promise<void> {
   createTray();
   startAutoUpdates(updateStatus => {
     broadcast('update:status', updateStatus);
-    if (updateStatus.state === 'ready') setTrayMenu(updateStatus.version);
+    setTrayMenu();
   }, showMainWindow);
+  setTrayMenu();
+  setInterval(() => {
+    const windowOpen = !!mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible();
+    // Quitting runs shutdown(); not before, so the shortcut keeps working if the installer cannot start.
+    if (canInstallWhileAway({ update: getUpdateStatus(), status, windowOpen, secondsAway: powerMonitor.getSystemIdleTime(), triedVersion: getTriedVersion() })) installWhileAway();
+  }, 60_000).unref();
 
   helperReady = await ensureNativeHelper();
   // The first text-box check after sign-in can take longer than its time limit; do it now, not on the first dictation.
@@ -308,11 +315,23 @@ function createTray(): void {
   tray.on('click', () => showMainWindow());
 }
 
-function setTrayMenu(updateVersion?: string): void {
+let hasTrayMenu = false;
+let trayUpdateLabel: string | undefined;
+
+function setTrayMenu(): void {
   if (!tray) return;
+  const update = trayUpdateItem(getUpdateStatus());
+  // Download progress arrives many times a second; replacing the menu each time could close it while it is open.
+  if (hasTrayMenu && update?.label === trayUpdateLabel) return;
+  hasTrayMenu = true;
+  trayUpdateLabel = update?.label;
   const contextMenu = Menu.buildFromTemplate([
     { label: 'Show Undertone', click: () => showMainWindow() },
-    ...(updateVersion ? [{ label: `Restart to update (${updateVersion})`, click: () => { shutdown(); restartToUpdate(); } }] : []),
+    ...(update ? [{
+      label: update.label,
+      enabled: !!update.action,
+      click: () => { if (update.action === 'restart') { shutdown(); restartToUpdate(); } else checkForUpdatesFromTray(); },
+    }] : []),
     { type: 'separator' },
     { label: 'Quit Undertone', click: () => { shutdown(); app.quit(); } },
   ]);
