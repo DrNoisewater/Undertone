@@ -4,50 +4,25 @@ on:
     branches: [claude/hopeful-heisenberg-mf85eu]
 permissions:
   contents: read
+  actions: read
 jobs:
-  old:
+  loose:
     runs-on: windows-latest
     timeout-minutes: 8
+    env:
+      SETUP_RUN: "51220860877"
+      GH_TOKEN: ${{ github.token }}
     strategy:
       fail-fast: false
       matrix:
-        case: [old-rounds-1, old-rounds-2, old-rounds-3, old-rounds-4]
+        case: [loose-open, loose-quit-first]
     steps:
       - uses: actions/checkout@v4
       - shell: pwsh
         run: ./lab/upgrade.ps1 -case ${{ matrix.case }}
-  build:
-    runs-on: windows-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22.x"
-          cache: npm
-      - run: npm ci
-      - run: npm run build
-      - run: npm run build:native
-      - run: npx --no-install electron-builder --win nsis --x64 --publish never "-c.extraMetadata.version=1.7.1"
       - uses: actions/upload-artifact@v4
         with:
-          name: lab-setup
-          path: release/*Setup*.exe
-          compression-level: 0
+          name: shot-${{ matrix.case }}
+          path: shot.png
+          if-no-files-found: ignore
           retention-days: 1
-  new:
-    needs: build
-    runs-on: windows-latest
-    timeout-minutes: 8
-    strategy:
-      fail-fast: false
-      matrix:
-        case: [new-rounds-1, new-rounds-2, new-rounds-3, new-rounds-4, new-loose, new-upgrade]
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: lab-setup
-          path: new
-      - shell: pwsh
-        run: ./lab/upgrade.ps1 -case ${{ matrix.case }}
