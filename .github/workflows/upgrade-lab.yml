@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        from: ["1.4.0", "1.5.0", "1.6.1"]
+        from: ["1.4.0", "1.4.2"]
     name: from ${{ matrix.from }}
     steps:
       - uses: actions/checkout@v4
@@ -19,4 +19,4 @@ jobs:
         with:
           node-version: "22.x"
       - shell: pwsh
-        run: ./lab/upgrade.ps1 -from ${{ matrix.from }}
+        run: ./lab/upgrade.ps1 -from ${{ matrix.from }} -folder C:\OldUndertone

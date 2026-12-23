@@ -1,4 +1,4 @@
-param([string]$from)
+param([string]$from, [string]$folder)
 $ErrorActionPreference = 'Continue'
 Add-Type @"
 using System; using System.Collections.Generic; using System.Runtime.InteropServices; using System.Text;
@@ -29,7 +29,11 @@ curl.exe -sLo old.exe "$url/v$from/Undertone-Setup-$from.exe"
 curl.exe -sLo new.exe "$url/v1.7.0/Undertone-Setup-1.7.0.exe"
 Start-Process .\old.exe -ArgumentList '/S' -Wait
 $exe = (Get-ChildItem "$env:LOCALAPPDATA\Programs" -Filter Undertone.exe -Recurse | Select-Object -First 1).FullName
-Start-Process $exe; Start-Sleep 8
+# The same old version, but living in another folder, as a second copy would.
+Copy-Item (Split-Path $exe) $folder -Recurse
+$old = Join-Path $folder 'Undertone.exe'
+Start-Process (Get-ChildItem (Split-Path $exe) -Filter 'Uninstall*.exe').FullName -ArgumentList '/S' -Wait; Start-Sleep 5
+Start-Process $old; Start-Sleep 8
 State 'old version running'
 # Double-click the installer, as a person would, and press OK on any question.
 $setup = Start-Process .\new.exe -PassThru
@@ -37,6 +41,13 @@ for ($i = 0; $i -lt 150 -and -not $setup.HasExited; $i++) { [D]::ClickOk() | For
 Write-Host "installer finished: $($setup.HasExited), exit code $($setup.ExitCode)"
 Start-Sleep 8
 State 'after installing 1.7.0'
-Get-Process Undertone -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2
-Start-Process $exe -ArgumentList '--inspect=9229'; Start-Sleep 12
-node lab/menu.mjs
+Write-Host '--- opening the new version again, as from the Start menu'
+Start-Process $exe; Start-Sleep 8
+State 'after opening 1.7.0'
+Write-Host '--- the command for the user'
+Get-CimInstance Win32_Process -Filter "Name='Undertone.exe'" | Select-Object -Unique ExecutablePath | Out-String | Write-Host
+Write-Host '--- old copy closed, new version opened'
+Get-CimInstance Win32_Process -Filter "Name='Undertone.exe'" | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; Start-Sleep 2
+Start-Process $exe; Start-Sleep 8
+State 'after closing the old copy'
+Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' | Out-String | Write-Host
