@@ -14,7 +14,8 @@ public class W {
 }
 "@
 $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Filter Undertone.exe -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+$entry = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like 'Undertone*' } | Select-Object -First 1
 $procs = @(Get-Process Undertone -ErrorAction SilentlyContinue)
 if ($args[0] -eq 'close') { $procs | Where-Object { $_.MainWindowHandle -ne 0 } | ForEach-Object { [void]$_.CloseMainWindow() } }
-[pscustomobject]@{ exe = "$($exe.FullName)"; version = "$($exe.VersionInfo.ProductVersion)"; running = $procs.Count
+[pscustomobject]@{ exe = "$($exe.FullName)"; version = "$($entry.DisplayVersion)"; running = $procs.Count
  visible = @([W]::Visible([int[]]@($procs | ForEach-Object Id))); idle = [W]::Idle(); record = Test-Path "$env:APPDATA\Undertone\update-attempt.json" } | ConvertTo-Json -Compress
