@@ -11,12 +11,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        from: ["1.4.0", "1.4.2"]
-    name: from ${{ matrix.from }}
+        case: [plain, plain-silent, plain-1.4.2, plain-1.6.1, loose, uninstalled, uninstalled-silent]
+    name: ${{ matrix.case }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: "22.x"
       - shell: pwsh
-        run: ./lab/upgrade.ps1 -from ${{ matrix.from }} -folder C:\OldUndertone
+        run: ./lab/upgrade.ps1 -case ${{ matrix.case }}
