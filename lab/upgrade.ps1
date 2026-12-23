@@ -1,25 +1,38 @@
 param([string]$case)
 $ErrorActionPreference = 'Continue'
 $url = 'https://github.com/DrNoisewater/Undertone/releases/download'
-$new = if ($case -eq 'plain-1.4.2') { '1.4.2' } elseif ($case -eq 'plain-1.6.1') { '1.6.1' } else { '1.7.0' }
-Write-Host "BEGIN $case (installer $new)"
-curl.exe -sLo new.exe "$url/v$new/Undertone-Setup-$new.exe"
-if ($case -in 'loose', 'uninstalled', 'uninstalled-silent') { curl.exe -sLo old.exe "$url/v1.4.0/Undertone-Setup-1.4.0.exe" }
-if ($case -eq 'loose') {
-  7z x old.exe -oC:\x -y | Out-Null
-  7z x (Get-ChildItem C:\x -Recurse -Filter 'app-64.7z').FullName -oC:\OldUndertone -y | Out-Null
-  Start-Process C:\OldUndertone\Undertone.exe; Start-Sleep 8
+$dir = "$env:LOCALAPPDATA\Programs\undertone"
+if ($case -like 'old*') { curl.exe -sLo setup.exe "$url/v1.7.0/Undertone-Setup-1.7.0.exe" } else { Move-Item (Get-ChildItem new -Recurse -Filter '*Setup*.exe').FullName setup.exe }
+function Installed { Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like 'Undertone*' } }
+function State($what) {
+  Write-Host "[$what] installed: $((Installed | ForEach-Object DisplayVersion) -join ', ') | start menu: $(Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Undertone.lnk") | desktop: $(Test-Path "$([Environment]::GetFolderPath('Desktop'))\Undertone.lnk") | running: $((Get-CimInstance Win32_Process -Filter "Name='Undertone.exe'" | Select-Object -Unique -ExpandProperty ExecutablePath) -join ', ')"
 }
-if ($case -like 'uninstalled*') {
-  Start-Process .\old.exe -ArgumentList '/S' -Wait
-  Start-Process (Get-ChildItem "$env:LOCALAPPDATA\Programs\undertone" -Filter 'Uninstall*.exe').FullName -ArgumentList '/S' -Wait; Start-Sleep 8
+function Install { $p = Start-Process .\setup.exe -PassThru; $null = $p.Handle; $done = $p.WaitForExit(80000); Start-Sleep 7; "finished $done, exit code $($p.ExitCode)" }
+Write-Host "BEGIN $case"
+if ($case -match 'rounds') {
+  $crash = 0; $ok = 0
+  foreach ($i in 1..12) {
+    Get-ChildItem HKCU:\Software -ErrorAction SilentlyContinue | Where-Object { "$($_.GetValue('InstallLocation'))" -like '*undertone*' } | Remove-Item -Recurse -Force
+    Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
+    $p = Start-Process .\setup.exe -PassThru; $null = $p.Handle
+    # The window only appears once the start-up code that crashes is behind it.
+    for ($t = 0; $t -lt 150; $t++) { Start-Sleep -Milliseconds 200; $p.Refresh(); if ($p.HasExited -or $p.MainWindowHandle -ne 0) { break } }
+    if ($p.HasExited) { $crash++; $code = $p.ExitCode } else { $ok++; taskkill /PID $p.Id /T /F 2>&1 | Out-Null }
+    Start-Sleep -Milliseconds 500
+  }
+  Write-Host "first-time installs: $ok started, $crash crashed $code"
 }
-$p = if ($case -like '*silent') { Start-Process .\new.exe -ArgumentList '/S' -PassThru } else { Start-Process .\new.exe -PassThru }
-$null = $p.Handle
-$ok = $p.WaitForExit(75000)
-Write-Host ("installer finished: {0}, exit code {1}" -f $ok, $p.ExitCode)
-Start-Sleep 6
-$reg = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like 'Undertone*' }
-Write-Host "installed version: $($reg.DisplayVersion) | files: $((Get-ChildItem "$env:LOCALAPPDATA\Programs\undertone" -Recurse -File -ErrorAction SilentlyContinue).Count) | start menu: $(Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Undertone.lnk") | desktop: $(Test-Path "$([Environment]::GetFolderPath('Desktop'))\Undertone.lnk")"
-Get-CimInstance Win32_Process -Filter "Name='Undertone.exe'" | Select-Object -Unique ExecutablePath | ForEach-Object { Write-Host "running: $($_.ExecutablePath)" }
-Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Id = 1000, 1001; StartTime = (Get-Date).AddMinutes(-4) } -ErrorAction SilentlyContinue | Where-Object { $_.Message -match 'new.exe|old.exe|Undertone' } | ForEach-Object { Write-Host "crash report: $(($_.Message -split "`n" | Select-Object -First 9) -join ' / ')" }
+if ($case -match '^new-rounds') { Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue; Write-Host "full install: $(Install)"; State 'full install' }
+if ($case -eq 'new-loose') {
+  curl.exe -sLo old.exe "$url/v1.4.2/Undertone-Setup-1.4.2.exe"
+  7z x old.exe -oC:\x -y | Out-Null; 7z x (Get-ChildItem C:\x -Recurse -Filter 'app-64.7z').FullName -oC:\OldUndertone -y | Out-Null
+  Start-Process C:\OldUndertone\Undertone.exe -ArgumentList '--x'; Start-Sleep 8
+  Write-Host "install with a loose old copy open: $(Install)"; State 'old copy still open'
+  Get-CimInstance Win32_Process -Filter "Name='Undertone.exe'" | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; Start-Sleep 2
+  Start-Process "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Undertone.lnk"; Start-Sleep 8; State 'old copy closed, opened from the Start menu'
+}
+if ($case -eq 'new-upgrade') {
+  curl.exe -sLo old.exe "$url/v1.7.0/Undertone-Setup-1.7.0.exe"
+  Start-Process .\old.exe -ArgumentList '/S', '/D=C:\Custom\undertone' -Wait; State 'old version in its own folder'
+  Write-Host "install over it: $(Install)"; State 'after'
+}
